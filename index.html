@@ -44,6 +44,7 @@
   <button class="btn" id="mOver">映像に重ねる</button>
   <button class="btn on" id="mSkel">骨格</button>
   <button class="btn" id="mReset">苗木に戻す</button>
+  <button class="btn" id="mRetry" style="display:none">カメラ再試行</button>
 </div>
 
 <div id="start">
@@ -415,12 +416,14 @@ document.getElementById('mOver').onclick = e => { mode = 'overlay'; setBtn(e.tar
 document.getElementById('mSkel').onclick = e => { showSkeleton = !showSkeleton; setBtn(e.target, showSkeleton); };
 document.getElementById('mReset').onclick = () => { energy = 0; placed = []; phase = 0; };
 
-document.getElementById('go').onclick = async () => {
-  const startEl = document.getElementById('start');
+let loopStarted = false;
+async function startCamera() {
   errEl.textContent = '';
   try {
-    statusEl.textContent = 'モデル読み込み中…';
-    await initTracker();
+    if (!landmarker) {
+      statusEl.textContent = 'モデル読み込み中…';
+      await initTracker();
+    }
     statusEl.textContent = 'カメラ起動中…';
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
@@ -428,13 +431,22 @@ document.getElementById('go').onclick = async () => {
     await video.play();
     camOK = true;
     statusEl.textContent = 'カメラ動作中';
+    document.getElementById('mRetry').style.display = 'none';
+    return true;
   } catch (e) {
-    errEl.textContent = 'カメラを使えませんでした（' + (e && e.name ? e.name : e) + '）。このままドラッグ操作で遊べます。';
-    statusEl.textContent = 'ドラッグモード';
+    const name = (e && e.name) ? e.name : String(e);
+    errEl.textContent = 'カメラを使えませんでした（' + name + '）。このままドラッグ操作で遊べます。';
+    statusEl.textContent = 'ドラッグモード（' + name + '）';
+    document.getElementById('mRetry').style.display = '';
+    return false;
   }
-  startEl.style.display = 'none';
-  requestAnimationFrame(loop);
+}
+document.getElementById('go').onclick = async () => {
+  await startCamera();
+  document.getElementById('start').style.display = 'none';
+  if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
 };
+document.getElementById('mRetry').onclick = () => startCamera();
 </script>
 </body>
 </html>
